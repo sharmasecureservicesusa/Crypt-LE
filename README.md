@@ -2,11 +2,17 @@
 
 This module provides the functionality necessary to use Let's Encrypt API and generate free SSL certificates for your domains. It can also be used to generate private RSA/ECC keys and Certificate Signing Requests without resorting to openssl command line. Crypt::LE is shipped with a self-sufficient client for obtaining SSL certificates - `le.pl`. 
 
-**Both ACME v1 and ACME v2 protocols and wildcard certificate issuance are supported. Custom ACME servers are also supported.**
+> ### New [v0.39 release](https://github.com/do-know/Crypt-LE/releases) is available. This introduces some new features, such as:
+- EAB (External Account Binding) support used by some CAs (via `eab-kid` and `eab-hmac-key` parameters).
+- Asynchronous order finalization support, which awaits for order completion respecting the retry intervals indicated by the CA.
+- Direct support of known ACME-compatible CAs via `ca` parameter, so you do not need to remember which URL some specific CA is using.
+> Such directly supported CAs are: **buypass.com**, **google.com**, **letsencrypt.org**, **ssl.com**, **zerossl.com**. You do not need to know or specify the URLs for those - only their name in the `ca` parameter. See the examples of using different CAs in the [Other certificate providers and custom ACME servers](#other-certificate-providers-and-custom-acme-servers) section below.
+
+> **Any other ACME-compatible CA can also be used by specifying the URL for its directory in the `directory` parameter**.
+
+**Both ACME v1 and ACME v2 protocols and wildcard certificate issuance are supported.**
 
 _Please note that ACME v1 is being deprecated by Let's Encrypt and, starting from version 0.34 of the client, the default version selected is ACME v2 (unless you have specified the version explicitly using `--api` option or specified a custom server using `--server` option - in the latter case the client will use auto-sensing to select appropriate protocol version)._
-
-**Note:** If you do not need the automation and the flexibility this package offers, and just want to get a free SSL certificate without installing anything, you can do that online on **[ZeroSSL.com](https://zerossl.com/)**.
 
 #### COMPATIBILITY
 
@@ -32,11 +38,13 @@ Table of Contents
       * [Quick start on Windows](#quick-start-on-windows)
       * [Quick start on Linux/Mac](#quick-start-on-linuxmac)
       * [Usage examples](#usage-examples)
+      * [Two step flow](#two-step-flow)
       * [Other certificate providers and custom ACME servers](#other-certificate-providers-and-custom-acme-servers)
   * [Windows client](#windows-client)
   * [Wildcard certificates support](#wildcard-certificates-support)
   * [PFX/P12 (IIS) support](#pfxp12-iis-support)
   * [IDN (internationalized domain names) support](#idn-internationalized-domain-names-support)
+  * [EAB (External Account Binding) support](#eab-external-account-binding-support)
   * [Alternative certificates support](#alternative-certificates-support)
   * [Renewals](#renewals)
   * [Contact details updates](#contact-details-updates)
@@ -140,14 +148,48 @@ For more examples, logging configuration and all available parameters overview u
 
     le.pl --help
     
+#### Two step flow
+
+If you want to run the process in two steps (accept a challenge and then continue after running some other process), you can use `--delayed` flag. That flag interrupts the process once the challenge is received and appropriate information about what is required is printed or logged.
+ 
+Once you have fulfilled the requirements (by either creating a verification file or a DNS record), you can re-run the process with exactly the same parameters, BUT without `--delayed` option.
+    
 #### Other certificate providers and custom ACME servers
 
-By default the client uses Let's Encrypt CA (Certificate Authority) to get SSL certificates. However, you can also use it with other ACME-compatible servers by pointing to the "directory root" of such server with `-server` option. For example, you can use the client to obtain the certificate from Buypass CA (another Certificate Authority supporting [free certificate issuance](https://www.buypass.com/ssl/products/acme) using ACME protocol):
+By default the client uses Let's Encrypt CA (Certificate Authority) to get SSL certificates. However, you can also use it with other ACME-compatible servers. Please note that those might have different limitations or requirements - for example, ZeroSSL does not have the staging/testing environment, and it also uses so-called EAB (External Account BInding), so you will need to use 2 parameters retrieved from the Developer's section of your ZeroSSL account - `eab-kid` and `eab-hmac-key`, and use those for your command. Another CA, such as Bypass, does have a testing environment, and it does not use EAB, but requires for the email address to be specified. It also does not support more than 5 domains on one certificate and does not support wildcards.
 
-    le.pl -server https://api.buypass.com/acme -email test@example.org -key account.key -csr domain.csr -csr-key domain.key -crt domain.crt -domains test.example.org -generate-missing
-    
-For Buypass test environment use `-server https://api.test4.buypass.no/acme` (you do not need to use `-live` option when using custom ACME servers). Please note that email has to be specified for Buypass certificates and at the moment of writing they do not support more than 5 domains on one certificate and do not support wildcards.
-    
+##### Some examples:
+
+1. Using ZeroSSL, providing the `server` parameter explicitly (**to be deprecated**), and providing eab-kid and eab-hmac-key:
+
+> le.pl --csr domain.csr --csr-key domain.key --domains "some.domain.tld" --crt domain.crt --generate-missing --server https://acme.zerossl.com/v2/DV90 --eab-kid ... --eab-hmac-key ... --key my.key
+
+2. Using ZeroSSL, providing the `directory` parameter explicitly, and providing eab-kid and eab-hmac-key:
+
+> le.pl --csr domain.csr --csr-key domain.key --domains "some.domain.tld" --crt domain.crt --generate-missing --directory https://acme.zerossl.com/v2/DV90/directory --eab-kid ... --eab-hmac-key ... --key my.key
+
+3. Using ZeroSSL, providing the `ca` parameter, and providing eab-kid and eab-hmac-key:
+
+> le.pl --csr domain.csr --csr-key domain.key --domains "some.domain.tld" --crt domain.crt --generate-missing --ca zerossl.com --eab-kid ... --eab-hmac-key ... --key my.key --live
+
+(notice the --live parameter in this case - that is because there is no staging environment, so running the command without `--live` would produce an error "CA does not support staging environment, please specify 'live' explicitly.")
+
+4. Using Buypass.com (staging environment):
+
+> le.pl --csr domain.csr --csr-key domain.key --domains "some.domain.tld" --crt domain.crt --generate-missing --ca buypass.com --key my.key --email "admin@domain.tld"
+
+(notice that email parameter is mandatory for this CA, and without it you would get an error "Email is a required contact")
+
+5. Using Buypass.com (production environment):
+
+> le.pl --csr domain.csr --csr-key domain.key --domains "some.domain.tld" --crt domain.crt --generate-missing --ca buypass.com --key my.key --email "admin@domain.tld" --live
+
+(notice that email parameter is mandatory for this CA, and without it you would get an error "Email is a required contact")
+
+> *The CAs which are directly supported by name are currently these:* [buypass.com](https://www.buypass.com/products/tls-ssl-certificates/go-ssl), [google.com](https://cloud.google.com/blog/products/identity-security/automate-public-certificate-lifecycle-management-via--acme-client-api), [letsencrypt.org](https://letsencrypt.org/docs/), [ssl.com](https://www.ssl.com/how-to/order-free-90-day-ssl-tls-certificates-with-acme/), [zerossl.com](https://zerossl.com/documentation/acme/).
+
+> **If CA is ACME-compatible, but not listed above, it would still be supported as long as you know the correct directory URL to specify via a `directory` parameter - for example, Digicert is supported, but you would need to [get a unique directory URL](https://docs.digicert.com/en/certcentral/certificate-tools/certificate-lifecycle-automation-guides/use-a-third-party-acme-client-for-host-automations.html) along with the values for the `eab-kid` and `eab-hmac-key` parameters.**
+
 ### WINDOWS CLIENT
 
 Everything described [above](#client) for the Perl client is applicable to the Windows client, which you can download from the [Releases page](https://github.com/do-know/Crypt-LE/releases). The only difference is that you will be running either le32.exe or le64.exe (depending on your platform) instead of le.pl. There is one thing though you need to take into account when you are specifying the `--path` to store verification files for the HTTP verification on Windows:
@@ -193,6 +235,14 @@ By default, exported PFX file will be seen as "Crypt::LE exported" under the "Fr
 
 If you are using IDN (Internationalized Domain Names) and generating a certificate for those, you can either encode those into "[punycode](https://www.punycoder.com/)" form by yourself, or let the client do that for you. Please note that for the
 conversion to work properly you need to have correct locale settings on your system. For Linux-based systems you can check that with the "locale" command, for Windows make sure that "System locale" in the Control Panel is set correctly.
+
+### EAB (EXTERNAL ACCOUNT BINDING) SUPPORT
+
+Some ACME-compatible Certificate Authorities manage their accounts differently from how ACME accounts are normally created, but link those to an ACME
+account through so-called External Account Binding. In essence, you would need to get 2 additional parameters from those CAs and use those on the command
+line. Those parameters are the "Key ID" (`eab-kid`) and "HMAC Key" (`eab-hmac-key`).
+
+Please note that the same EAB credentials, depending on the CA, might be allowed to be used for multiple ACME accounts or just one.
 
 ### ALTERNATIVE CERTIFICATES SUPPORT
 
@@ -334,7 +384,7 @@ You can also contribute the completion-handling modules under Crypt::LE::Complet
 
 ### LICENSE AND COPYRIGHT
 
-Copyright (C) 2016-2021 Alexander Yezhov
+Copyright (C) 2016-2023 Alexander Yezhov
 
 This program is free software; you can redistribute it and/or modify it
 under the terms of the the Artistic License (2.0). You may obtain a

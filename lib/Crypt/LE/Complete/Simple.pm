@@ -3,7 +3,7 @@ use Data::Dumper;
 use strict;
 use warnings;
 
-our $VERSION = '0.38';
+our $VERSION = '0.40';
 
 =head1 NAME
 

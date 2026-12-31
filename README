@@ -1,8 +1,8 @@
 Crypt-LE
 
-The Crypt::LE module provides the functionality necessary to use Let's Encrypt API and generate free SSL 
-certificates for your domains. It can also be used to generate private RSA (and from version 0.20 also ECC)
-keys or Certificate Signing Requests without resorting to openssl command line.
+The Crypt::LE module provides the functionality necessary to use the API of Let's Encrypt API and other ACME-compatible
+CAs, and to generate free SSL certificates for your domains. It can also be used to generate private RSA and ECC keys or
+Certificate Signing Requests without resorting to openssl command line.
 
 
 COMPATIBILITY
@@ -98,6 +98,13 @@ If you are using IDN (Internationalized Domain Names) and generating a certifica
 or let the client do that for you. Please note that for the conversion to work properly you need to have correct locale settings on your system. For
 Linux-based systems you can check that with the "locale" command, for Windows make sure that "System locale" in the Control Panel is set correctly.
 
+EAB (EXTERNAL ACCOUNT BINDING) SUPPORT
+
+Some ACME-compatible Certificate Authorities manage their accounts differently from how ACME accounts are normally created, but link those to an ACME
+account through so-called External Account Binding. In essence, you would need to get 2 additional parameters from those CAs and use those on the command
+line. Those parameters are the "Key ID" ('eab-kid') and "HMAC Key" ('eab-hmac-key').
+
+Please note that the same EAB credentials, depending on the CA, might be allowed to be used for multiple ACME accounts or just one.
 
 PLUGINS
 
@@ -184,7 +191,7 @@ For feedback or custom development requests see:
 
 LICENSE AND COPYRIGHT
 
-Copyright (C) 2016-2020 Alexander Yezhov
+Copyright (C) 2016-2023 Alexander Yezhov
 
 This program is free software; you can redistribute it and/or modify it
 under the terms of the the Artistic License (2.0). You may obtain a
